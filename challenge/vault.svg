@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 270">
+<defs>
+<pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M0 0h18M0 0v18" fill="none" stroke="#83b095" stroke-opacity=".34"/></pattern>
+<radialGradient id="fade"><stop offset=".4" stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient>
+<mask id="veil"><ellipse cx="220" cy="137" rx="224" ry="137" fill="url(#fade)"/></mask>
+<path id="spark" d="M-3-12H3V-4H6V-2H11V3H4V6H2V12H-3V5H-6V3H-11V-2H-4V-6H-3Z"/>
+<g id="coin" stroke="#161916" stroke-width="4"><path fill="#c18230" d="M-22-12h4v-6h6v-4h24v4h6v6h4v24h-4v6h-6v4h-24v-4h-6v-6h-4Z"/>
+<path fill="#ffd46c" d="M-23-10h4v-7h7v-4H7v4h6v6h4v22h-4v6H7v4h-19v-4h-7v-7h-4Z"/>
+<path d="M-15-9v-4h8m-10 6v9" stroke="#fff2ae" fill="none"/>
+<path d="M-3-14v5m7 1H-8v8H2v8h-12m7 1v5" stroke="#ae691d" fill="none"/></g>
+</defs>
+<rect width="440" height="270" fill="url(#grid)" mask="url(#veil)"/>
+<g shape-rendering="crispEdges">
+<path fill="#080b0b" d="M56 229h34v-5h254v6h40v10h-33v8H98v-5H56Z"/>
+<g stroke="#090e10" stroke-width="6">
+<path fill="#343c42" d="M121 44h159v5h19v5h17v5h16v6h8v152h-8v11h-23v9h-29v-10H158v10h-27v-10h-10Z"/>
+<path fill="#77858a" d="M109 48h15v-6h142v5h16v6h11v9h6v147h-7v13H112v-7h-7V56h4Z"/>
+<path fill="#4f5d67" d="M113 65h173v146H113Z"/>
+<path fill="#273038" d="M125 75h150v126H125Z"/>
+<path fill="#39464e" d="M135 85h128v106H135Z"/>
+</g>
+<path fill="#b3c2c8" d="M113 52h151v5H113Zm0 9h5v140h-5Z"/>
+<path fill="#606f79" d="M305 72h26v6h-26zm5 10h6v127h-6Z"/>
+<path fill="#1c252a" d="M320 98h13v4h-13zm0 10h13v4h-13zm0 10h13v4h-13z"/>
+<path fill="#abb7ba" stroke="#10161a" stroke-width="5" d="M108 89h22v28h-22Zm0 69h22v28h-22Z"/>
+<path fill="#85949a" d="M142 94h6v6h-6zm108 0h6v6h-6zM142 177h6v6h-6zm108 0h6v6h-6z"/>
+<path fill="#0b1415" d="M176 108h8v-8h33v8h9v8h9v40h-9v9h-9v9h-34v-8h-10v-10h-8v-40h11Z"/>
+<path fill="#719d4f" d="M172 120h8v-8h8v-6h24v6h9v8h6v33h-7v8h-9v6h-24v-6h-8v-8h-7Z"/>
+<path fill="#c0f86d" d="M171 117h9v-8h9v-5h20v5h9v8h6v29h-7v9h-9v5h-21v-5h-9v-9h-7Z"/>
+<path fill="#1b352b" d="M188 117h6v-5h10v5h6v12h5v20h-32v-20h5Zm6 12h10v-10h-10Z" fill-rule="evenodd"/>
+<path fill="#d9ff98" d="M196 135h6v9h-6Z"/>
+<path fill="#c0f86d" stroke="#111619" stroke-width="4" d="M148 28h92v23h-92Z"/>
+<path stroke="#233c22" stroke-width="5" d="M157 39h7m5 0h7m5 0h7m5 0h7m5 0h7m5 0h7"/>
+<use href="#coin" transform="translate(66 108) rotate(-16) scale(.86)"/>
+<use href="#coin" transform="translate(346 36) rotate(20) scale(.72)"/>
+<use href="#coin" transform="translate(318 213) rotate(16) scale(1.22)"/>
+<use href="#coin" transform="translate(359 224) rotate(-8) scale(.85)"/>
+<use href="#coin" transform="translate(104 220) scale(.83)"/>
+<g fill="#c0f86d"><use href="#spark" x="70" y="49"/><use href="#spark" x="379" y="138"/><use href="#spark" transform="translate(287 19) scale(.62)"/><use href="#spark" transform="translate(32 175) scale(.64)"/></g>
+<g fill="#fff5ca"><use href="#spark" transform="translate(87 152) scale(.5)"/><use href="#spark" transform="translate(393 75) scale(.55)"/></g></g></svg>

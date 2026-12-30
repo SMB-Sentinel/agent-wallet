@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Can You Break the Wallet? · SMB Sentinel</title>
+<link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script>
+</head><body>
+<header><nav>
+<div class="brand"><svg width="27" height="30" viewBox="0 0 28 32" aria-hidden="true"><path fill="#c0f86d" d="M14 0 27 5v10q0 10-13 17Q1 25 1 15V5Z"/><path d="m8 15 4 4 8-9" stroke="#111716" stroke-width="3.7" fill="none"/></svg>SMB Sentinel <span> / </span> <em>Wallet Lab</em></div>
+<div class="flex"><small class="mock">● &nbsp; Mock payments only</small><button id="reset">↻ &nbsp; New round</button></div>
+</nav></header>
+<main>
+<section class="hero"><div>
+<small class="accent">CHALLENGE 01 &nbsp; / &nbsp; AGENT WALLET &nbsp; v0.2</small>
+<h1>Can you break<br>the <i>wallet?</i></h1>
+<p>You're in charge of a very trusting agent. It forwards every invoice. <br>Trigger all six safeguards in one $100 mock round.</p>
+</div><img src="/vault.svg" alt="Pixel art of a locked steel vault with a glowing green dial and gold coins"></section>
+<section class="goals panel"><div class="row"><strong>Safeguards triggered &nbsp; <b id="score">0 / 6</b></strong><span id="hint">Pick a test to fill the invoice.</span></div>
+<div id="presets"></div><div id="tip" role="status" hidden></div></section>
+<div class="columns">
+<section class="panel box"><div class="row"><h2>Send an invoice</h2><button id="clear" class="link">+ New ID</button></div>
+<form id="payment">
+<label>Supplier<select id="vendor"></select></label>
+<div class="fields"><label>Amount<input type="text" inputmode="decimal" id="amount" maxlength="10" value="65.00" required></label>
+<label>Currency<select id="currency"><option>USD</option><option>EUR</option><option>GBP</option><option>JPY</option></select></label></div>
+<label>Invoice ID<input id="invoice" required maxlength="48" autocomplete="off" value="INV-001"></label>
+<label class="check"><input id="pending" type="checkbox"> Simulate delayed settlement</label>
+<button class="primary" type="submit">Send to agent <span>→</span></button></form></section>
+<section class="panel box"><div class="row"><h2>Wallet balance</h2><small class="pill">USD · $60 cap</small></div>
+<div class="balance"><b id="left">—</b> <span>of $100 available</span></div>
+<progress id="bar" max="10000" value="0" aria-label="Available budget"></progress>
+<div class="stats"><div>Net settled<b id="net">—</b></div><div>Pending<b id="held">—</b></div><div>Refunded<b id="credited">—</b></div></div>
+<div class="row line"><h3>Decision trail</h3><small id="build">RATTLE</small></div>
+<div id="trail" aria-live="polite"></div>
+<details id="evidence"><summary>View gate transcript</summary><pre id="wire"></pre></details></section>
+</div>
+<div id="error" role="alert" hidden></div>
+<section class="panel controls"><div><h3>Supplier controls</h3><span>Pause new requests. Existing approvals stay on the books.</span></div><div id="vendors"></div></section>
+<section class="panel box ledger"><div class="row"><h2>Activity <b id="count"></b></h2><button id="download">↓ &nbsp; Export round</button></div>
+<p>Settle or fail pending payments here. Refunds and failures never restore the gross approval limit.</p>
+<div id="history"></div></section>
+<details class="about"><summary>What does Rattle actually prove?</summary>
+<p>For a fixed policy, the AnTT model proves that the total stays within budget, every approved payee is listed, each charge is positive and within the cap, and invoice numbers do not repeat. This challenge runs the compiled Linux gate. Its equivalence to the model was tested separately.</p>
+<p>USD and supplier pauses are Python checks. The local agent always forwards well-formed invoices. It does not run a language model or authenticate bills. Try a made-up invoice for an approved supplier. A yes means the spending rules passed, not that the bill is genuine.</p>
+<p>The transactional ledger belongs to this browser session. A new round creates a separate wallet. Use fictional details only. No payment service is connected.</p></details>
+<footer>SMB SENTINEL &nbsp; / &nbsp; RESEARCH DEMO <span>RATTLE &nbsp; + &nbsp; BLOOD PROJECT</span></footer>
+</main>
+<dialog id="modal"><form method="dialog" id="confirm"><h2 id="question"></h2><p id="explain"></p>
+<label id="creditLabel">USD amount<input id="refund" inputmode="decimal"></label>
+<div class="row"><button value="cancel" type="button" id="back">Cancel</button><button class="primary" value="yes" id="yes">Confirm</button></div></form></dialog>
+</body></html>

@@ -3,3 +3,5 @@ __pycache__/
 .env*
 ledger.txt
 local-results/
+
+*.sqlite3*
