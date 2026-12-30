@@ -1,0 +1,7 @@
+//! The two system calls that the gate makes: read its input, and write its answers. It can do nothing else.
+
+#[system_call = "read"]
+pub unsafe fn read(number_1: u32, buffer_2: *mut u8, buffer_2_size: usize) -> isize;
+
+#[system_call = "write"]
+pub unsafe fn write(number_1: u32, bytes_2: *const u8, bytes_2_size: usize) -> isize;

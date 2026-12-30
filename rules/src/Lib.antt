@@ -1,0 +1,3 @@
+-- The wallet's rules, and proofs that they hold for every possible list of payment requests.
+pub mod Rules
+pub mod Proofs

@@ -1,0 +1,147 @@
+/// A copy of `gate/src/main.rt` in Blood, for a web page. The real gate is the one in Rattle: this one has no
+/// proof, and `page/test.mjs` checks that the two give the same answers, byte for byte.
+namespace twin
+
+const PAYEES: u64 = 32
+const SLOTS: u64 = 256
+/// From here on, a number is refused before one more digit could overflow it.
+const ROOM: u64 = 1844674407370955160
+
+struct Gate {
+    budget: u64
+    cap: u64
+    payees: [u64; 32]
+    payee_count: u64
+    spent: u64
+    invoices: [u64; 256]
+    paid_count: u64
+    locked: bool
+}
+
+struct Line {
+    word: u64
+    in_word: bool
+    values: [u64; 3]
+    count: u64
+    in_number: bool
+    broken: bool
+    empty: bool
+}
+
+struct Out { used: u64, full: bool }
+
+fn has(items: [u64], count: u64, key: u64) -> bool {
+    for i in 0..count { if items[i] == key { return true } }
+    false
+}
+
+/// Nothing if the answer is yes, and otherwise why not.
+fn ask(mut g: Gate, payee: u64, amount: u64, invoice: u64) -> str {
+    if amount < 1 { return "nothing-to-pay" }
+    if amount > g.cap { return "over-the-cap" }
+    if !has(g.payees, g.payee_count, payee) { return "not-on-the-list" }
+    if has(g.invoices, g.paid_count, invoice) { return "already-paid" }
+    if g.paid_count >= SLOTS { return "ledger-full" }
+    if amount > g.budget - g.spent { return "over-budget" }
+    g.invoices[g.paid_count] = invoice
+    g.paid_count += 1
+    g.spent += amount
+    ""
+}
+
+fn byte(mut o: Out, mut to: [u8], b: u8) {
+    if o.used >= to.len() { o.full = true; return }
+    to[o.used] = b
+    o.used += 1
+}
+
+fn text(mut o: Out, mut to: [u8], s: str) { for i in 0..s.len() { byte(mut o, mut to, s.byte(i)) } }
+
+fn number(mut o: Out, mut to: [u8], value: u64) {
+    let digits: [u8; 20] = [0; 20]
+    let n: u64 = 0
+    let left = value
+    loop {
+        digits[n] = (left % 10).to_u8()
+        n += 1
+        left = left / 10
+        if left == 0 { break }
+    }
+    while n > 0 { n -= 1; byte(mut o, mut to, 48 + digits[n]) }
+}
+
+fn fresh() -> Line { Line { word: 0, in_word: true, values: [0; 3], count: 0, in_number: false, broken: false, empty: true } }
+
+fn take(mut l: Line, b: u8) {
+    l.empty = false
+    if l.in_word {
+        if b == 32 { l.in_word = false } else if b < 97 || b > 122 || l.word >= 0x100000000000000 { l.broken = true } else { l.word = l.word * 256 + b.to_u64() }
+        return
+    }
+    if b >= 48 && b <= 57 {
+        if !l.in_number {
+            if l.count >= 3 { l.broken = true; return }
+            l.in_number = true
+            l.count += 1
+        }
+        let at = l.count - 1
+        if l.values[at] >= ROOM { l.broken = true; return }
+        l.values[at] = l.values[at] * 10 + (b - 48).to_u64()
+    } else if b == 32 && l.in_number {
+        l.in_number = false
+    } else {
+        l.broken = true
+    }
+}
+
+fn is_line(l: Line, word: u64, count: u64) -> bool { !l.broken && l.word == word && l.count == count }
+
+fn answer(mut g: Gate, l: Line, mut o: Out, mut to: [u8]) {
+    if l.empty { return }
+    if is_line(l, 0x706179, 3) {
+        g.locked = true
+        let why = ask(mut g, l.values[0], l.values[1], l.values[2])
+        if why.is_empty() { text(mut o, mut to, "yes") } else { text(mut o, mut to, "no "); text(mut o, mut to, why) }
+        for i in 0..3 { byte(mut o, mut to, 32); number(mut o, mut to, l.values[i]) }
+        text(mut o, mut to, " spent ")
+        number(mut o, mut to, g.spent)
+        text(mut o, mut to, " left ")
+        number(mut o, mut to, g.budget - g.spent)
+        byte(mut o, mut to, 10)
+        return
+    }
+    if is_line(l, 0x6c6f636b, 0) { g.locked = true; text(mut o, mut to, "ok\n"); return }
+    let budget = is_line(l, 0x627564676574, 1)
+    let cap = is_line(l, 0x636170, 1)
+    if !budget && !cap && !is_line(l, 0x7061796565, 1) { text(mut o, mut to, "no unreadable\n"); return }
+    if g.locked { text(mut o, mut to, "no limits-are-locked\n"); return }
+    if budget {
+        g.budget = l.values[0]
+    } else if cap {
+        g.cap = l.values[0]
+    } else if g.payee_count < PAYEES {
+        g.payees[g.payee_count] = l.values[0]
+        g.payee_count += 1
+    } else {
+        text(mut o, mut to, "no payee-list-full\n")
+        return
+    }
+    text(mut o, mut to, "ok\n")
+}
+
+/// Answers every line of `input` for a new wallet. Gives how many bytes it wrote, or the largest number if they didn't fit.
+@export("twin_run")
+pub fn run(input: [u8], mut output: [u8]) -> u32 {
+    let g = Gate { budget: 0, cap: 0, payees: [0; 32], payee_count: 0, spent: 0, invoices: [0; 256], paid_count: 0, locked: false }
+    let o = Out { used: 0, full: false }
+    let l = fresh()
+    for i in 0..input.len() {
+        if input[i] == 10 { answer(mut g, l, mut o, mut output); l = fresh() } else { take(mut l, input[i]) }
+    }
+    answer(mut g, l, mut o, mut output)
+    if o.full { std.u32.MAX } else { o.used.to_u32() }
+}
+
+/// Keeps the export in the module; the page never calls it.
+@export("twin_root")
+pub fn root(input: [u8], mut output: [u8]) -> u32 { run(input, mut output) }

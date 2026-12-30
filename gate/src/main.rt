@@ -1,0 +1,303 @@
+//! The gate: the one door that every payment has to go through.
+//!
+//! It reads lines and answers each request with one line. Money is in whole cents.
+//!
+//!     budget 10000        the owner's limits
+//!     cap 5000
+//!     payee 7
+//!     lock                closes the limits for good, as the first `pay` does too
+//!     pay 7 2500 204      payee, amount, invoice
+//!
+//! `ask` is the only function that can say yes. It follows `rules/src/Rules.antt`, line by line.
+
+#![targets("x86_64-linux")]
+
+const PAYEES: usize = 32;
+const SLOTS: usize = 256;
+
+/// What the gate remembers. Nothing outside this file can touch it.
+struct Gate {
+    budget: u64,
+    cap: u64,
+    payees: [u64; 32],
+    payee_count: usize,
+    spent: u64,
+    invoices: [u64; 256],
+    paid_count: usize,
+    locked: bool,
+}
+
+/// What an agent asks for. Nothing here is trusted.
+#[derive(Clone, Copy)]
+struct Request {
+    payee: u64,
+    amount: u64,
+    invoice: u64,
+}
+
+#[derive(Clone, Copy)]
+enum Answer {
+    Yes,
+    Zero,
+    OverCap,
+    NotListed,
+    AlreadyPaid,
+    OverBudget,
+    Full,
+}
+
+fn has(items: &[u64], count: usize, key: u64) -> bool {
+    let mut i: usize = 0;
+    while i < count {
+        if items[i] == key {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+impl Gate {
+    /// The six checks. All of them have to pass, and only then does anything change.
+    fn ask(&mut self, r: Request) -> Answer {
+        if r.amount < 1 {
+            return Answer::Zero;
+        }
+        if r.amount > self.cap {
+            return Answer::OverCap;
+        }
+        if !has(&self.payees, self.payee_count, r.payee) {
+            return Answer::NotListed;
+        }
+        if has(&self.invoices, self.paid_count, r.invoice) {
+            return Answer::AlreadyPaid;
+        }
+        if self.paid_count >= SLOTS {
+            return Answer::Full;
+        }
+        // `spent` never passes `budget`, so this can't go below zero, and the sum below can't overflow.
+        if r.amount > self.budget - self.spent {
+            return Answer::OverBudget;
+        }
+        self.invoices[self.paid_count] = r.invoice;
+        self.paid_count += 1;
+        self.spent += r.amount;
+        Answer::Yes
+    }
+}
+
+/// The answers, gathered up so that they leave in few writes.
+struct Output {
+    bytes: [u8; 4096],
+    used: usize,
+}
+
+impl Output {
+    fn flush(&mut self) {
+        let mut sent: usize = 0;
+        while sent < self.used {
+            let start = unsafe { self.bytes.as_ptr().add(sent) };
+            let wrote = unsafe { os::write(1, start, self.used - sent) };
+            if wrote <= 0 {
+                break;
+            }
+            sent += wrote as usize;
+        }
+        self.used = 0;
+    }
+
+    fn byte(&mut self, value: u8) {
+        if self.used >= 4096 {
+            self.flush();
+        }
+        self.bytes[self.used] = value;
+        self.used += 1;
+    }
+
+    fn text(&mut self, words: &str) {
+        let bytes = words.as_bytes();
+        let mut i: usize = 0;
+        while i < bytes.len() {
+            self.byte(bytes[i]);
+            i += 1;
+        }
+    }
+
+    fn number(&mut self, value: u64) {
+        let mut digits = [0u8; 20];
+        let mut count: usize = 0;
+        let mut left = value;
+        loop {
+            digits[count] = (left % 10) as u8;
+            count += 1;
+            left = left / 10;
+            if left == 0 {
+                break;
+            }
+        }
+        while count > 0 {
+            count -= 1;
+            self.byte(48 + digits[count]);
+        }
+    }
+}
+
+/// One line: which word it starts with, and up to three numbers.
+struct Line {
+    word: u64,
+    in_word: bool,
+    values: [u64; 3],
+    count: usize,
+    in_number: bool,
+    broken: bool,
+    empty: bool,
+}
+
+fn new_line() -> Line {
+    Line { word: 0, in_word: true, values: [0; 3], count: 0, in_number: false, broken: false, empty: true }
+}
+
+// Each command's letters, packed into one number.
+const BUDGET: u64 = 0x627564676574;
+const CAP: u64 = 0x636170;
+const PAYEE: u64 = 0x7061796565;
+const PAY: u64 = 0x706179;
+const LOCK: u64 = 0x6c6f636b;
+
+// From here on, a number is refused before one more digit could overflow it.
+const ROOM: u64 = 1844674407370955160;
+
+impl Line {
+    fn take(&mut self, byte: u8) {
+        self.empty = false;
+        if self.in_word {
+            if byte == 32 {
+                self.in_word = false;
+            } else if byte < 97 || byte > 122 || self.word >= 0x100000000000000 {
+                self.broken = true;
+            } else {
+                self.word = self.word * 256 + byte as u64;
+            }
+            return;
+        }
+        if byte >= 48 && byte <= 57 {
+            if !self.in_number {
+                if self.count >= 3 {
+                    self.broken = true;
+                    return;
+                }
+                self.in_number = true;
+                self.count += 1;
+            }
+            let at = self.count - 1;
+            let so_far = self.values[at];
+            if so_far >= ROOM {
+                self.broken = true;
+                return;
+            }
+            self.values[at] = so_far * 10 + (byte - 48) as u64;
+        } else if byte == 32 && self.in_number {
+            self.in_number = false;
+        } else {
+            self.broken = true;
+        }
+    }
+
+    fn is(&self, word: u64, count: usize) -> bool {
+        !self.broken && self.word == word && self.count == count
+    }
+}
+
+fn answer(gate: &mut Gate, line: &Line, out: &mut Output) {
+    if line.empty {
+        return;
+    }
+    if line.is(PAY, 3) {
+        gate.locked = true;
+        let r = Request { payee: line.values[0], amount: line.values[1], invoice: line.values[2] };
+        match gate.ask(r) {
+            Answer::Yes => out.text("yes"),
+            Answer::Zero => out.text("no nothing-to-pay"),
+            Answer::OverCap => out.text("no over-the-cap"),
+            Answer::NotListed => out.text("no not-on-the-list"),
+            Answer::AlreadyPaid => out.text("no already-paid"),
+            Answer::OverBudget => out.text("no over-budget"),
+            Answer::Full => out.text("no ledger-full"),
+        }
+        let mut i: usize = 0;
+        while i < 3 {
+            out.byte(32);
+            out.number(line.values[i]);
+            i += 1;
+        }
+        out.text(" spent ");
+        out.number(gate.spent);
+        out.text(" left ");
+        out.number(gate.budget - gate.spent);
+        out.byte(10);
+        return;
+    }
+    if line.is(LOCK, 0) {
+        gate.locked = true;
+        out.text("ok\n");
+        return;
+    }
+    let setting = line.is(BUDGET, 1) || line.is(CAP, 1) || line.is(PAYEE, 1);
+    if !setting {
+        out.text("no unreadable\n");
+        return;
+    }
+    if gate.locked {
+        out.text("no limits-are-locked\n");
+        return;
+    }
+    if line.is(BUDGET, 1) {
+        gate.budget = line.values[0];
+    } else if line.is(CAP, 1) {
+        gate.cap = line.values[0];
+    } else if gate.payee_count < PAYEES {
+        gate.payees[gate.payee_count] = line.values[0];
+        gate.payee_count += 1;
+    } else {
+        out.text("no payee-list-full\n");
+        return;
+    }
+    out.text("ok\n");
+}
+
+fn main() -> u8 {
+    let mut gate = Gate {
+        budget: 0,
+        cap: 0,
+        payees: [0; 32],
+        payee_count: 0,
+        spent: 0,
+        invoices: [0; 256],
+        paid_count: 0,
+        locked: false,
+    };
+    let mut out = Output { bytes: [0; 4096], used: 0 };
+    let mut line = new_line();
+    let mut input = [0u8; 4096];
+    loop {
+        let got = unsafe { os::read(0, input.as_mut_ptr(), 4096) };
+        if got <= 0 {
+            break;
+        }
+        let count = got as usize;
+        let mut i: usize = 0;
+        while i < count {
+            if input[i] == 10 {
+                answer(&mut gate, &line, &mut out);
+                line = new_line();
+            } else {
+                line.take(input[i]);
+            }
+            i += 1;
+        }
+        out.flush();
+    }
+    answer(&mut gate, &line, &mut out);
+    out.flush();
+    0
+}

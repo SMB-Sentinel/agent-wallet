@@ -1,0 +1,119 @@
+/// A small Stripe client for test mode. It refuses live keys, so it cannot move real money.
+namespace stripe
+
+/// Where Stripe's API lives.
+pub const API: str = "https://api.stripe.com"
+
+/// What went wrong.
+@derive(Show)
+pub enum Error {
+    /// The key is not a test key. Live keys are refused on purpose.
+    NotATestKey
+    /// Stripe takes amounts of at least one cent here.
+    BadAmount
+    /// Stripe said no, and why.
+    Refused { status: u16, code: str, message: str }
+    /// The reply could not be read, or there was none.
+    Unreachable { why: str }
+}
+
+/// A test key, which starts with `sk_test_` or `rk_test_`.
+pub struct TestKey {
+    priv secret: str
+}
+
+/// Accepts a test key and refuses everything else.
+pub fn TestKey.parse(text: str) -> TestKey fails { Error } {
+    let tail = if text.starts_with("sk_test_") || text.starts_with("rk_test_") { text.len() - 8 } else { 0 }
+    if tail == 0 { fail .NotATestKey }
+    TestKey { secret: text.clone() }
+}
+
+/// An account to send requests to. `base` is `API`, or a practice server.
+pub struct Client {
+    key: TestKey
+    base: str
+}
+
+/// One payment as Stripe reports it.
+@derive(std.Json)
+pub struct Payment {
+    id: str
+    amount: u64
+    currency: str
+    status: str
+}
+
+@derive(std.Json)
+struct Problem { message: Option<str> = .None, code: Option<str> = .None }
+
+@derive(std.Json)
+struct Trouble { error: Problem }
+
+/// What to pay. `once` names the payment, so that sending it twice pays it once.
+pub struct Charge {
+    cents: u64
+    currency: str = "usd"
+    /// Stripe's stand-in card for tests.
+    card: str = "pm_card_visa"
+    note: str
+    labels: Vec<(str, str)> = []
+    once: str
+}
+
+/// The body of a request, in the form encoding that Stripe takes.
+pub fn form(pairs: [(str, str)]) -> str {
+    let out = ""
+    for p in pairs {
+        if !out.is_empty() { out.push_byte('&') }
+        std.url.encode_form(mut out, p.0)
+        out.push_byte('=')
+        std.url.encode_form(mut out, p.1)
+    }
+    out
+}
+
+/// Pays with a test card, and confirms at once.
+pub fn Client.pay(c: Client, charge: Charge) -> Payment needs { http.Client } fails { Error } {
+    if charge.cents == 0 { fail .BadAmount }
+    let pairs: Vec<(str, str)> = [
+        ("amount", "${charge.cents}"),
+        ("currency", charge.currency.clone()),
+        ("payment_method", charge.card.clone()),
+        ("confirm", "true"),
+        ("automatic_payment_methods[enabled]", "true"),
+        ("automatic_payment_methods[allow_redirects]", "never"),
+        ("description", charge.note.clone()),
+    ]
+    for l in charge.labels { pairs.push(("metadata[${l.0}]", l.1.clone())) }
+    c.send(.Post, "/v1/payment_intents", form(pairs), charge.once)?
+}
+
+/// Looks a payment up again.
+pub fn Client.payment(c: Client, id: str) -> Payment needs { http.Client } fails { Error } {
+    let path = "/v1/payment_intents/"
+    std.url.encode_component(mut path, id)
+    c.send(.Get, path, "", "")?
+}
+
+priv fn Client.send(c: Client, method: http.Method, path: str, body: str, once: str) -> Payment
+    needs { http.Client } fails { Error }
+{
+    let req = c.request(method, path, body, once) catch { _ => fail .Unreachable { why: "a header was not allowed" } }
+    let reply = http.Client.execute(req) catch { e => fail .Unreachable { why: "$e" } }
+    if reply.is_ok() {
+        return reply.json<Payment>() catch { e => fail .Unreachable { why: "$e" } }
+    }
+    let said = (try reply.json<Trouble>()).ok()
+    let problem = match move said { .Some(t) => t.error, .None => Problem {} }
+    fail .Refused { status: reply.status, code: problem.code ?? "", message: problem.message ?? "no reason given" }
+}
+
+priv fn Client.request(c: Client, method: http.Method, path: str, body: str, once: str) -> http.ClientRequest fails { http.InvalidHeader } {
+    let req = http.ClientRequest.new(method, "${c.base}$path").with_bearer(c.key.secret)?
+    if !body.is_empty() {
+        req = req.with_text_body(body).with_header("content-type", "application/x-www-form-urlencoded")?
+    }
+    if !once.is_empty() { req = req.with_header("idempotency-key", once)? }
+    req
+}

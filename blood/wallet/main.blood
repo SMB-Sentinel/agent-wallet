@@ -1,0 +1,100 @@
+namespace wallet
+
+const HELP: str = "wallet read FOLDER PAYEES    what a fooled agent asks for, one invoice at a time
+wallet storm COUNT SEED      that many random attacks
+wallet pay PAYEES            pays what the gate allowed: with STRIPE_TEST_KEY set, on Stripe's test site
+"
+
+priv fn read(folder: str, list: str) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let known = payees(std.sys.Fs.read_text(list)?)
+    let names = [f.name.clone() for f in std.sys.Fs.list(folder)?]
+    names.sort()
+    for name in names {
+        std.sys.Stdio.write_out(requests(std.sys.Fs.read_text(std.path.join(folder, name))?, known))?
+    }
+}
+
+priv fn name_of(known: Vec<Payee>, id: u64) -> str {
+    for p in known { if p.id == id { return p.name.clone() } }
+    "Someone else"
+}
+
+/// Pays one allowed request, or says why it could not.
+priv fn settle(r: Reply, who: str, shop: Option<stripe.Client>) -> str needs { http.Client } {
+    match shop {
+        .None => "would be paid now (no Stripe test key set)"
+        .Some(c) => {
+            let charge = stripe.Charge {
+                cents: r.cents, note: "$who, invoice ${r.invoice}", once: "wallet-${r.payee}-${r.invoice}"
+                labels: [("invoice", r.invoice.clone()), ("payee", who.clone())]
+            }
+            match try c.pay(charge) {
+                .Ok(p) => "Stripe test payment ${p.id}, ${p.status}"
+                .Err(e) => "the gate said yes, but Stripe did not: $e"
+            }
+        }
+    }
+}
+
+priv fn pay(list: str, shop: Option<stripe.Client>) needs { std.sys.Fs, std.sys.Stdio, http.Client } fails { std.sys.IoError, std.Malformed } {
+    let known = payees(std.sys.Fs.read_text(list)?)
+    let input = std.sys.Stdio.read_all_bytes(1 << 30)?
+    let spent: u64 = 0
+    let yes: u64 = 0
+    let no: u64 = 0
+    for line in input.view_of().to_str()?.split("\n") {
+        if line.starts_with("ok") || line.is_empty() { continue }
+        match reply(line) {
+            .Some(r) => {
+                let who = name_of(known, r.payee)
+                if r.paid {
+                    yes += 1
+                    spent += r.cents
+                    std.sys.Stdio.write_out("  ALLOWED ${dollars(r.cents)}  $who, invoice ${r.invoice}: ${settle(r, who, shop)}\n")?
+                } else {
+                    no += 1
+                    std.sys.Stdio.write_out("  REFUSED ${dollars(r.cents)}  $who, invoice ${r.invoice}: ${reason(r.why)}\n")?
+                }
+            }
+            .None => {
+                let why = line[3..line.len()].clone()
+                no += 1
+                std.sys.Stdio.write_out("  REFUSED ${reason(why)}\n")?
+            }
+        }
+    }
+    std.sys.Stdio.write_out("\n  $yes allowed, $no refused, ${dollars(spent)} spent.\n")?
+}
+
+priv fn shop(key: str, base: str) -> stripe.Client fails { stripe.Error } {
+    stripe.Client { key: stripe.TestKey.parse(key)?, base: if base.is_empty() { stripe.API.clone() } else { base.clone() } }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks, tls.openssl.Sys, tls.openssl.Live, http.DnsLookup, http.Client.Reactor(http.ClientReactorConfig { allow_http: true, allow_private_ips: true }) } {
+        let a = std.os.args()
+        let word = if a.len() > 0 { a[0].clone() } else { "" }
+        let done = try {
+            match word {
+                "read" if a.len() == 3 => { read(a[1], a[2])?; 0u8 }
+                "storm" if a.len() == 3 => {
+                    std.sys.Stdio.write_out(storm(std.text.parse_u64(a[1]) ?? 0, std.text.parse_u64(a[2]) ?? 1))?
+                    0u8
+                }
+                "pay" if a.len() == 2 => {
+                    let key = std.sys.Env.var_non_empty("STRIPE_TEST_KEY") ?? ""
+                    let base = std.sys.Env.var_non_empty("STRIPE_BASE") ?? ""
+                    if key.is_empty() { pay(a[1], .None)? } else { pay(a[1], .Some(shop(key, base)?))? }
+                    0u8
+                }
+                _ => { std.sys.Stdio.eprintln(HELP); 2u8 }
+            }
+        } catch {
+            std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("wallet: $path: $kind"); 1u8 }
+            std.Malformed { .. } => { std.sys.Stdio.eprintln("wallet: the gate's answers were not text"); 1u8 }
+            stripe.Error.NotATestKey => { std.sys.Stdio.eprintln("wallet: STRIPE_TEST_KEY is not a test key. Live keys are refused on purpose."); 1u8 }
+            _ => { std.sys.Stdio.eprintln("wallet: Stripe could not be set up"); 1u8 }
+        }
+        done
+    }
+}

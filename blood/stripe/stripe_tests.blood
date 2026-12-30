@@ -1,0 +1,51 @@
+namespace stripe
+
+priv fn client() -> Client fails { Error } {
+    Client { key: TestKey.parse("sk_test_abc")?, base: API.clone() }
+}
+
+test "live keys are refused" {
+    for bad in ["sk_live_abc", "rk_live_abc", "", "sk_test", "SK_TEST_abc"] {
+        assert (try TestKey.parse(bad)).is_err()
+    }
+    assert (try TestKey.parse("rk_test_abc")).is_ok()
+}
+
+test "a form is encoded the way Stripe reads it" {
+    assert form([("a", "1"), ("metadata[invoice]", "INV 204 & more")]) == "a=1&metadata%5Binvoice%5D=INV+204+%26+more"
+}
+
+test "a payment is sent and read back" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/v1/payment_intents", 200, r#"{"id": "pi_1", "amount": 2500, "currency": "usd", "status": "succeeded", "livemode": false}"#)
+        let p = client()?.pay(Charge { cents: 2500, note: "flour", once: "7-204" })?
+        assert p.id == "pi_1" && p.amount == 2500 && p.status == "succeeded"
+    }
+}
+
+test "a refusal says why" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/v1/payment_intents", 402, r#"{"error": {"message": "Your card was declined.", "code": "card_declined", "type": "card_error"}}"#)
+        let r = try client()?.pay(Charge { cents: 2500, note: "flour", once: "7-204" })
+        assert r is .Err(.Refused { status: 402, code: "card_declined", .. })
+    }
+}
+
+test "nothing is not an amount" {
+    provide { http.Client.Stub(.empty()) } {
+        assert (try client()?.pay(Charge { cents: 0, note: "", once: "x" })) is .Err(.BadAmount)
+    }
+}
+
+fn buy() -> str needs { http.Client } fails { stripe.Error } {
+    let shop = stripe.Client { key: stripe.TestKey.parse("sk_test_abc")?, base: stripe.API.clone() }
+    let p = shop.pay(stripe.Charge { cents: 2500, note: "Flour, invoice 204", once: "7-204" })?
+    "${p.id} is ${p.status}"
+}
+
+test "the README's example works" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_post("/v1/payment_intents", 200, r#"{"id": "pi_1", "amount": 2500, "currency": "usd", "status": "succeeded"}"#)
+        assert buy()? == "pi_1 is succeeded"
+    }
+}

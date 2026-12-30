@@ -1,0 +1,53 @@
+from Prim.Native.Nat use ◌+◌, ◌≤◌
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+from wallet.Rules use Ledger, Policy, Request, allows, listed, paid, run, step, total
+
+-- A payment was honest: a real amount, within the cap, to someone on the owner's list.
+abbrev pub Honest : Policy → Request → Type 0
+Honest rule p = (1 ≤ p.amount) × (p.amount ≤ rule.cap) × (listed p.payee rule.payees ≡ true)
+
+-- Every payment in the ledger was.
+abbrev pub AllHonest : Policy → Ledger → Type 0
+AllHonest rule [] = 0 ≤ 0
+AllHonest rule (p ∷ rest) = Honest rule p × AllHonest rule rest
+
+-- No invoice is in the ledger twice.
+abbrev pub NoRepeats : Ledger → Type 0
+NoRepeats [] = 0 ≤ 0
+NoRepeats (p ∷ rest) = (paid p.invoice rest ≡ false) × NoRepeats rest
+
+-- What the owner wants to be true at all times.
+pub record Safe (rule : Policy) (book : Ledger) : Type 0 where
+  pub within_budget : total book ≤ rule.budget
+  pub all_honest : AllHonest rule book
+  pub no_repeats : NoRepeats book
+
+-- What it means that a request passed the checks.
+allowed : (rule : Policy) (book : Ledger) (r : Request) → allows rule book r ≡ true
+  → Honest rule r × (paid r.invoice book ≡ false) × (r.amount + total book ≤ rule.budget)
+allowed rule book r h = grind_qf
+
+-- One request keeps the wallet safe, whatever it asks for.
+pub step_safe : (rule : Policy) (book : Ledger) (r : Request) → Safe rule book → Safe rule (step rule book r)
+step_safe rule book r safe = go (allows rule book r) refl
+  where
+    go : (b : Bool) → allows rule book r ≡ b → Safe rule (cond b (r ∷ book) book)
+    go false _ = safe
+    go true h =
+      let facts = allowed rule book r h in
+      record { within_budget = facts.2; all_honest = (facts.0, safe.all_honest); no_repeats = (facts.1, safe.no_repeats) }
+
+-- So does any list of requests, however long, in any order.
+pub run_safe : (rule : Policy) (book : Ledger) (rs : List Request) → Safe rule book → Safe rule (run rule book rs)
+run_safe rule book [] safe = safe
+run_safe rule book (r ∷ rest) safe = run_safe rule (step rule book r) rest (step_safe rule book r safe)
+
+-- The headline. Start with an empty ledger, throw anything at it, and the wallet is still safe.
+pub always_safe : (rule : Policy) (rs : List Request) → Safe rule (run rule [] rs)
+always_safe rule rs = run_safe rule [] rs (record { within_budget = omega; all_honest = omega; no_repeats = omega })
+
+-- The same in one line: no list of requests can spend more than the budget.
+pub never_over_budget : (rule : Policy) (rs : List Request) → total (run rule [] rs) ≤ rule.budget
+never_over_budget rule rs = (always_safe rule rs).within_budget

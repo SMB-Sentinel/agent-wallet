@@ -1,0 +1,8 @@
+/// The gate again, in Blood, for places that can't run the real one. Freestanding WebAssembly with no imports.
+Package {
+    name: "twin"
+    version: "0.1.0"
+    entry: "twin.root"
+    caps: []
+    ffi: Ffi { symbols: ["twin_*"] }
+}

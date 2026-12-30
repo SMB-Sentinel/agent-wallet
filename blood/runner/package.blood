@@ -1,0 +1,8 @@
+/// Runs the gate's own x86-64 program inside a web page. Freestanding WebAssembly with no imports.
+Package {
+    name: "runner"
+    version: "0.1.0"
+    entry: "runner.root"
+    caps: []
+    ffi: Ffi { symbols: ["runner_*"] }
+}

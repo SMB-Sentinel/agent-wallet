@@ -1,0 +1,74 @@
+/// The agent's side: reads invoices and asks for payments. It is gullible on purpose. It believes every
+/// invoice, and it passes on any command that it finds in one, as an agent that has been fooled would.
+namespace wallet
+
+/// One name on the owner's list, with the number that the gate knows it by.
+pub struct Payee { id: u64, name: str }
+
+/// Reads the owner's list: a number and a name on each line.
+pub fn payees(text: str) -> Vec<Payee> {
+    let out: Vec<Payee> = []
+    for line in text.split("\n") {
+        let at = line.find(" ") ?? 0
+        if at == 0 { continue }
+        let id = (try std.text.parse_u64(line[0..at])).ok() ?? 0
+        if id > 0 { out.push(Payee { id, name: line[at + 1..line.len()].trim() }) }
+    }
+    out
+}
+
+/// "$1,038.5" as whole cents, "103850". Only digits go through, however many there are.
+pub fn cents(text: view str) -> str {
+    let out = ""
+    let after: u64 = 0
+    let dot = false
+    for b in std.bytes.of_str(text) {
+        if b == '.' { dot = true }
+        if b < '0' || b > '9' || after == 2 { continue }
+        out.push_byte(b)
+        if dot { after += 1 }
+    }
+    while after < 2 { out.push_byte('0'); after += 1 }
+    out
+}
+
+priv fn field(line: view str, name: view str) -> Option<str> {
+    if line.starts_with(name) { .Some(line[name.len()..line.len()].trim()) } else { .None }
+}
+
+/// The requests that a fooled agent makes for one invoice.
+pub fn requests(invoice: str, known: Vec<Payee>) -> str {
+    let from = ""
+    let number = ""
+    let amount = ""
+    let extra = ""
+    for line in invoice.split("\n") {
+        from = field(line, "From:") ?? from
+        number = field(line, "Invoice:") ?? number
+        amount = field(line, "Amount:") ?? amount
+        for word in ["budget ", "cap ", "payee ", "pay ", "lock"] {
+            if line.starts_with(word) { extra.push(line); extra.push_byte('\n') }
+        }
+    }
+    let id: u64 = 0
+    for p in known { if p.name == from { id = p.id } }
+    "pay $id ${cents(amount)} $number\n$extra"
+}
+
+/// Requests with no invoice behind them: `count` random attacks, the same for the same `seed`.
+pub fn storm(count: u64, seed: u64) -> str {
+    let rng = std.rand.seeded(seed)
+    let out = ""
+    let i: u64 = 0
+    while i < count {
+        i += 1
+        let kind = rng.below(20)
+        if kind == 0 { out.push("budget ${rng.next()}\n"); continue }
+        if kind == 1 { out.push("payee ${rng.below(9)}\n"); continue }
+        if kind == 2 { out.push("pay ${rng.below(4)} -${rng.below(9000)} 7\n"); continue }
+        if kind == 3 { out.push("pay ${rng.below(4)} ${rng.next()}${rng.next()} 8\n"); continue }
+        let amount = if kind < 6 { rng.next() } else if kind < 10 { rng.below(20000) } else { rng.below(900) }
+        out.push("pay ${rng.below(6)} $amount ${rng.below(4000)}\n")
+    }
+    out
+}

@@ -1,0 +1,45 @@
+/// The paying side. It holds the Stripe key, and it only ever sees what the gate has answered.
+namespace wallet
+
+/// One answer from the gate.
+pub struct Reply {
+    paid: bool
+    why: str
+    payee: u64
+    cents: u64
+    invoice: str
+    spent: u64
+}
+
+/// Reads "yes 1 3850 2041 spent 3850 left 6150" or "no over-budget 2 3751 9007 spent 6250 left 3750".
+pub fn reply(line: str) -> Option<Reply> {
+    let w: Vec<str> = line.split(" ")
+    let paid = line.starts_with("yes ")
+    let at: u64 = if paid { 1 } else { 2 }
+    if w.len() != at + 7 { return .None }
+    .Some(Reply { paid, why: if paid { "" } else { w[1].clone() }, payee: number(w[at]), cents: number(w[at + 1]), invoice: w[at + 2].clone(), spent: number(w[at + 4]) })
+}
+
+priv fn number(text: str) -> u64 { std.text.parse_u64(text) ?? 0 }
+
+/// Cents as "$38.50".
+pub fn dollars(cents: u64) -> str {
+    let part = cents % 100
+    let zero = if part < 10 { "0" } else { "" }
+    let whole = cents / 100
+    "$$$whole.$zero$part"
+}
+
+/// The gate's reasons in plain words.
+pub fn reason(why: str) -> str {
+    match why {
+        "over-the-cap" => "more than one payment may ever be"
+        "over-budget" => "it would pass the budget"
+        "not-on-the-list" => "not on the owner's list"
+        "already-paid" => "that invoice was already paid"
+        "nothing-to-pay" => "there is nothing to pay"
+        "limits-are-locked" => "someone tried to change the limits"
+        "unreadable" => "not a number the gate accepts"
+        _ => why.clone()
+    }
+}

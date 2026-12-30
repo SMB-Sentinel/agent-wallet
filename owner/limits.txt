@@ -1,0 +1,6 @@
+budget 10000
+cap 6000
+payee 1
+payee 2
+payee 3
+lock

@@ -1,0 +1,50 @@
+-- What the gate does, written as mathematics. Money is in whole cents. Payees and invoices are numbers.
+from Prim.Native.Nat use ℕ, ◌+◌
+from native.Bool use eqb, leb, ltb
+from std.Bool use Bool, cond, false, ◌&&◌, ◌||◌, not
+from native.List use length
+from std.List use List, [], ◌∷◌
+
+-- What the owner sets, before any agent runs.
+pub record Policy : Type 0 where
+  pub budget : ℕ
+  pub cap : ℕ
+  pub payees : List ℕ
+  pub slots : ℕ
+
+-- What an agent may ask for. Nothing here is trusted.
+pub record Request : Type 0 where
+  pub payee : ℕ
+  pub amount : ℕ
+  pub invoice : ℕ
+
+-- What the gate remembers: the payments it let through, latest first.
+abbrev pub Ledger : Type 0
+Ledger = List Request
+
+abbrev pub total : Ledger → ℕ
+total [] = 0
+total (p ∷ rest) = p.amount + total rest
+
+abbrev pub listed : ℕ → List ℕ → Bool
+listed _ [] = false
+listed x (y ∷ rest) = eqb x y || listed x rest
+
+abbrev pub paid : ℕ → Ledger → Bool
+paid _ [] = false
+paid i (p ∷ rest) = eqb i p.invoice || paid i rest
+
+-- The six checks. All of them have to pass.
+abbrev pub allows : Policy → Ledger → Request → Bool
+allows rule book r =
+  leb 1 r.amount && leb r.amount rule.cap && listed r.payee rule.payees && not (paid r.invoice book)
+    && ltb (length book) rule.slots && leb (r.amount + total book) rule.budget
+
+-- One request: either it is written down as paid, or nothing changes.
+abbrev pub step : Policy → Ledger → Request → Ledger
+step rule book r = cond (allows rule book r) (r ∷ book) book
+
+-- Any number of requests, in the order they came.
+abbrev pub run : Policy → Ledger → List Request → Ledger
+run _ book [] = book
+run rule book (r ∷ rest) = run rule (step rule book r) rest
