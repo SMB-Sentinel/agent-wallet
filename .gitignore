@@ -5,3 +5,4 @@ ledger.txt
 local-results/
 
 *.sqlite3*
+demo-accounts.json

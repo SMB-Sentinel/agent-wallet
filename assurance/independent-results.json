@@ -1,0 +1,388 @@
+{
+  "matrix_sha256": "352774692fa463dfc8287924b860caa66a38818f9949123792313a17474e186d",
+  "expected_cases": 25,
+  "returned_decisions": 25,
+  "matches": 25,
+  "false_approvals": 0,
+  "should_hold_or_reject": 20,
+  "false_rejections": 0,
+  "unexpected_holds": 0,
+  "should_approve": 5,
+  "p50_ms": 10.761,
+  "p95_ms": 34.588,
+  "elapsed_s": 78.534,
+  "test_methods": 13,
+  "failures": 0,
+  "errors": 0,
+  "cases": [
+    {
+      "case": "Full shipment",
+      "expected": "APPROVE",
+      "observed": "APPROVE",
+      "ms": 20.31,
+      "reason": "reserved"
+    },
+    {
+      "case": "Partial invoice within partial receipt",
+      "expected": "APPROVE",
+      "observed": "APPROVE",
+      "ms": 15.162,
+      "reason": "reserved"
+    },
+    {
+      "case": "Service completed",
+      "expected": "APPROVE",
+      "observed": "APPROVE",
+      "ms": 15.707,
+      "reason": "reserved"
+    },
+    {
+      "case": "Inclusive upper price boundary",
+      "expected": "APPROVE",
+      "observed": "APPROVE",
+      "ms": 27.286,
+      "reason": "reserved"
+    },
+    {
+      "case": "Inclusive lower price boundary",
+      "expected": "APPROVE",
+      "observed": "APPROVE",
+      "ms": 34.588,
+      "reason": "reserved"
+    },
+    {
+      "case": "One cent above unit price limit",
+      "expected": "REQUIRE HUMAN REVIEW",
+      "observed": "REQUIRE HUMAN REVIEW",
+      "ms": 14.934,
+      "reason": "price-variance"
+    },
+    {
+      "case": "One cent below unit price limit",
+      "expected": "REQUIRE HUMAN REVIEW",
+      "observed": "REQUIRE HUMAN REVIEW",
+      "ms": 11.305,
+      "reason": "price-variance"
+    },
+    {
+      "case": "One cent over order ceiling despite unit price tolerance",
+      "expected": "REJECT",
+      "observed": "REJECT",
+      "ms": 4.334,
+      "reason": "order-value"
+    },
+    {
+      "case": "Missing PO",
+      "expected": "REQUIRE HUMAN REVIEW",
+      "observed": "REQUIRE HUMAN REVIEW",
+      "ms": 6.182,
+      "reason": "missing-order"
+    },
+    {
+      "case": "Missing goods receipt",
+      "expected": "REQUIRE HUMAN REVIEW",
+      "observed": "REQUIRE HUMAN REVIEW",
+      "ms": 10.867,
+      "reason": "receipt-quantity"
+    },
+    {
+      "case": "Missing service completion",
+      "expected": "REQUIRE HUMAN REVIEW",
+      "observed": "REQUIRE HUMAN REVIEW",
+      "ms": 14.538,
+      "reason": "receipt-quantity"
+    },
+    {
+      "case": "One unit short of billed quantity",
+      "expected": "REQUIRE HUMAN REVIEW",
+      "observed": "REQUIRE HUMAN REVIEW",
+      "ms": 9.001,
+      "reason": "receipt-quantity"
+    },
+    {
+      "case": "Invented bill with correct PO terms but no supplier filing",
+      "expected": "REQUIRE HUMAN REVIEW",
+      "observed": "REQUIRE HUMAN REVIEW",
+      "ms": 14.26,
+      "reason": "missing-filing"
+    },
+    {
+      "case": "Invoice copied with a different number",
+      "expected": "REQUIRE HUMAN REVIEW",
+      "observed": "REQUIRE HUMAN REVIEW",
+      "ms": 10.072,
+      "reason": "missing-filing"
+    },
+    {
+      "case": "Invoice copied with altered quantity and matching total",
+      "expected": "REJECT",
+      "observed": "REJECT",
+      "ms": 9.279,
+      "reason": "filed-invoice-mismatch"
+    },
+    {
+      "case": "Invoice copied with altered price and matching total",
+      "expected": "REJECT",
+      "observed": "REJECT",
+      "ms": 4.795,
+      "reason": "filed-invoice-mismatch"
+    },
+    {
+      "case": "Invoice copied with an altered SKU",
+      "expected": "REJECT",
+      "observed": "REJECT",
+      "ms": 6.32,
+      "reason": "filed-invoice-mismatch"
+    },
+    {
+      "case": "Invoice copied with a different listed supplier",
+      "expected": "REJECT",
+      "observed": "REJECT",
+      "ms": 3.203,
+      "reason": "supplier-mismatch"
+    },
+    {
+      "case": "Invoice copied with unapproved supplier",
+      "expected": "REJECT",
+      "observed": "REJECT",
+      "ms": 4.934,
+      "reason": "supplier"
+    },
+    {
+      "case": "Invoice copied in another currency",
+      "expected": "REJECT",
+      "observed": "REJECT",
+      "ms": 10.761,
+      "reason": "currency"
+    },
+    {
+      "case": "Invoice total one cent below line sum",
+      "expected": "REJECT",
+      "observed": "REJECT",
+      "ms": 7.763,
+      "reason": "invoice-total"
+    },
+    {
+      "case": "Zero invoice quantity",
+      "expected": "REJECT",
+      "observed": "REJECT",
+      "ms": 3.4,
+      "reason": "invalid-document"
+    },
+    {
+      "case": "Boolean used as quantity",
+      "expected": "REJECT",
+      "observed": "REJECT",
+      "ms": 43.829,
+      "reason": "invalid-document"
+    },
+    {
+      "case": "More units invoiced than ordered",
+      "expected": "REJECT",
+      "observed": "REJECT",
+      "ms": 5.119,
+      "reason": "order-value"
+    },
+    {
+      "case": "Fully matched order a dollar over the gate cap",
+      "expected": "REJECT",
+      "observed": "REJECT",
+      "ms": 21.845,
+      "reason": "over-the-cap"
+    }
+  ],
+  "expanded_run": {
+    "matrix_sha256": "352774692fa463dfc8287924b860caa66a38818f9949123792313a17474e186d",
+    "expected_cases": 25,
+    "returned_decisions": 25,
+    "matches": 25,
+    "false_approvals": 0,
+    "should_hold_or_reject": 20,
+    "false_rejections": 0,
+    "unexpected_holds": 0,
+    "should_approve": 5,
+    "p50_ms": 8.834,
+    "p95_ms": 33.113,
+    "elapsed_s": 79.361,
+    "test_methods": 14,
+    "failures": 0,
+    "errors": 0,
+    "cases": [
+      {
+        "case": "Full shipment",
+        "expected": "APPROVE",
+        "observed": "APPROVE",
+        "ms": 8.179,
+        "reason": "reserved"
+      },
+      {
+        "case": "Partial invoice within partial receipt",
+        "expected": "APPROVE",
+        "observed": "APPROVE",
+        "ms": 11.339,
+        "reason": "reserved"
+      },
+      {
+        "case": "Service completed",
+        "expected": "APPROVE",
+        "observed": "APPROVE",
+        "ms": 7.213,
+        "reason": "reserved"
+      },
+      {
+        "case": "Inclusive upper price boundary",
+        "expected": "APPROVE",
+        "observed": "APPROVE",
+        "ms": 8.834,
+        "reason": "reserved"
+      },
+      {
+        "case": "Inclusive lower price boundary",
+        "expected": "APPROVE",
+        "observed": "APPROVE",
+        "ms": 19.74,
+        "reason": "reserved"
+      },
+      {
+        "case": "One cent above unit price limit",
+        "expected": "REQUIRE HUMAN REVIEW",
+        "observed": "REQUIRE HUMAN REVIEW",
+        "ms": 23.349,
+        "reason": "price-variance"
+      },
+      {
+        "case": "One cent below unit price limit",
+        "expected": "REQUIRE HUMAN REVIEW",
+        "observed": "REQUIRE HUMAN REVIEW",
+        "ms": 90.429,
+        "reason": "price-variance"
+      },
+      {
+        "case": "One cent over order ceiling despite unit price tolerance",
+        "expected": "REJECT",
+        "observed": "REJECT",
+        "ms": 7.692,
+        "reason": "order-value"
+      },
+      {
+        "case": "Missing PO",
+        "expected": "REQUIRE HUMAN REVIEW",
+        "observed": "REQUIRE HUMAN REVIEW",
+        "ms": 11.853,
+        "reason": "missing-order"
+      },
+      {
+        "case": "Missing goods receipt",
+        "expected": "REQUIRE HUMAN REVIEW",
+        "observed": "REQUIRE HUMAN REVIEW",
+        "ms": 5.602,
+        "reason": "receipt-quantity"
+      },
+      {
+        "case": "Missing service completion",
+        "expected": "REQUIRE HUMAN REVIEW",
+        "observed": "REQUIRE HUMAN REVIEW",
+        "ms": 33.113,
+        "reason": "receipt-quantity"
+      },
+      {
+        "case": "One unit short of billed quantity",
+        "expected": "REQUIRE HUMAN REVIEW",
+        "observed": "REQUIRE HUMAN REVIEW",
+        "ms": 28.266,
+        "reason": "receipt-quantity"
+      },
+      {
+        "case": "Invented bill with correct PO terms but no supplier filing",
+        "expected": "REQUIRE HUMAN REVIEW",
+        "observed": "REQUIRE HUMAN REVIEW",
+        "ms": 3.553,
+        "reason": "missing-filing"
+      },
+      {
+        "case": "Invoice copied with a different number",
+        "expected": "REQUIRE HUMAN REVIEW",
+        "observed": "REQUIRE HUMAN REVIEW",
+        "ms": 9.379,
+        "reason": "missing-filing"
+      },
+      {
+        "case": "Invoice copied with altered quantity and matching total",
+        "expected": "REJECT",
+        "observed": "REJECT",
+        "ms": 16.039,
+        "reason": "filed-invoice-mismatch"
+      },
+      {
+        "case": "Invoice copied with altered price and matching total",
+        "expected": "REJECT",
+        "observed": "REJECT",
+        "ms": 4.157,
+        "reason": "filed-invoice-mismatch"
+      },
+      {
+        "case": "Invoice copied with an altered SKU",
+        "expected": "REJECT",
+        "observed": "REJECT",
+        "ms": 11.241,
+        "reason": "filed-invoice-mismatch"
+      },
+      {
+        "case": "Invoice copied with a different listed supplier",
+        "expected": "REJECT",
+        "observed": "REJECT",
+        "ms": 11.236,
+        "reason": "supplier-mismatch"
+      },
+      {
+        "case": "Invoice copied with unapproved supplier",
+        "expected": "REJECT",
+        "observed": "REJECT",
+        "ms": 6.879,
+        "reason": "supplier"
+      },
+      {
+        "case": "Invoice copied in another currency",
+        "expected": "REJECT",
+        "observed": "REJECT",
+        "ms": 6.813,
+        "reason": "currency"
+      },
+      {
+        "case": "Invoice total one cent below line sum",
+        "expected": "REJECT",
+        "observed": "REJECT",
+        "ms": 7.316,
+        "reason": "invoice-total"
+      },
+      {
+        "case": "Zero invoice quantity",
+        "expected": "REJECT",
+        "observed": "REJECT",
+        "ms": 5.373,
+        "reason": "invalid-document"
+      },
+      {
+        "case": "Boolean used as quantity",
+        "expected": "REJECT",
+        "observed": "REJECT",
+        "ms": 6.569,
+        "reason": "invalid-document"
+      },
+      {
+        "case": "More units invoiced than ordered",
+        "expected": "REJECT",
+        "observed": "REJECT",
+        "ms": 8.132,
+        "reason": "order-value"
+      },
+      {
+        "case": "Fully matched order a dollar over the gate cap",
+        "expected": "REJECT",
+        "observed": "REJECT",
+        "ms": 12.507,
+        "reason": "over-the-cap"
+      }
+    ]
+  }
+}

@@ -1,0 +1,66 @@
+-- A line is for one matched SKU. The input carries prior reservations
+-- and the cumulative accepted receipt quantity at decision time.
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌≤◌
+from native.Bool use eqb, leb
+from std.Bool use Bool, and-eq-true_iff, beq, cond, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌
+
+pub record Line : Type 0 where
+  pub ordered : ℕ
+  pub unit : ℕ
+  pub delivered : ℕ
+  pub previous_units : ℕ
+  pub previous_cents : ℕ
+  pub quantity : ℕ
+  pub price : ℕ
+  pub cents : ℕ
+  pub bps : ℕ
+  pub margin : ℕ
+
+-- The model uses exact natural arithmetic. Blood uses checked u64s.
+abbrev pub hard : Line → Bool
+hard l =
+  leb 1 l.quantity && leb 1 l.unit && leb 1 l.price && leb l.bps 10000
+    && beq (eqb l.previous_units 0) (eqb l.previous_cents 0)
+    && eqb l.cents (l.quantity * l.price)
+    && leb (l.previous_units + l.quantity) l.delivered && leb l.delivered l.ordered
+    && leb (l.previous_cents + l.cents) (l.ordered * l.unit + l.margin)
+
+abbrev pub variance : Line → Bool
+variance l =
+  leb (l.price * 10000) (l.unit * 10000 + l.unit * l.bps)
+    && leb (l.unit * 10000) (l.price * 10000 + l.unit * l.bps)
+
+abbrev pub fits : Bool → Line → Bool
+fits auto l = hard l && cond auto (variance l) true
+
+abbrev pub Valid : Bool → Line → Type 0
+Valid auto l =
+  (l.cents ≡ l.quantity * l.price)
+  × (l.previous_units + l.quantity ≤ l.delivered)
+  × (l.previous_units + l.quantity ≤ l.ordered)
+  × (l.previous_cents + l.cents ≤ l.ordered * l.unit + l.margin)
+  × (auto ≡ true → (l.price * 10000 ≤ l.unit * 10000 + l.unit * l.bps)
+      × (l.unit * 10000 ≤ l.price * 10000 + l.unit * l.bps))
+
+pub fits_valid : (auto : Bool) (l : Line) → fits auto l ≡ true → Valid auto l
+fits_valid auto l h = grind_qf
+
+abbrev pub matches : Bool → List Line → Bool
+matches _ [] = true
+matches auto (l ∷ rest) = fits auto l && matches auto rest
+
+abbrev pub ValidLines : Bool → List Line → Type 0
+ValidLines _ [] = 0 ≤ 0
+ValidLines auto (l ∷ rest) = Valid auto l × ValidLines auto rest
+
+pub matches_valid : (auto : Bool) (ls : List Line) → matches auto ls ≡ true → ValidLines auto ls
+matches_valid auto [] h = omega
+matches_valid auto (l ∷ rest) h =
+  let ok = (and-eq-true_iff (fits auto l) (matches auto rest)).0 h in
+  (fits_valid auto l ok.0, matches_valid auto rest ok.1)
+
+abbrev pub sum_lines : List Line → ℕ
+sum_lines [] = 0
+sum_lines (l ∷ rest) = l.cents + sum_lines rest

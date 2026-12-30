@@ -1,0 +1,55 @@
+namespace match_cli
+
+priv fn parse_line(raw: str) -> Option<invoice_match.Line> {
+    let s = if raw.ends_with("\n") { raw[0..raw.len() - 1].clone() } else { raw.clone() }
+    let fields = s.split(" ")
+    if fields.len() != 10 { return .None }
+    let values: Vec<u64> = []
+    for field in fields {
+        if field.is_empty() || field.len() > 20 { return .None }
+        for i in 0..field.len() {
+            if field.byte(i) < 48 || field.byte(i) > 57 { return .None }
+        }
+        let parsed: Option<u64> = try std.num.parse_u64(field)
+        let .Some(value) = parsed else { return .None }
+        values.push(value)
+    }
+    .Some(invoice_match.Line {
+        order_quantity: values[0],
+        ordered_unit_cents: values[1],
+        received_quantity: values[2],
+        previous_invoiced_quantity: values[3],
+        previous_invoiced_cents: values[4],
+        invoice_quantity: values[5],
+        invoice_unit_cents: values[6],
+        claimed_total_cents: values[7],
+        price_tolerance_bps: values[8],
+        order_tolerance_cents: values[9],
+    })
+}
+
+priv fn decide(raw: str) -> str {
+    let .Some(line) = parse_line(raw) else { return "REJECT_INVALID" }
+    match invoice_match.evaluate(line) {
+        .Approve => "APPROVE",
+        .ReviewPrice => "REVIEW_PRICE",
+        .ReviewQuantity => "REVIEW_QUANTITY",
+        .RejectInvalid => "REJECT_INVALID",
+        .RejectOverbill => "REJECT_OVERBILL",
+    }
+}
+
+pub fn main() fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let input = std.sys.Stdio.read_all_bytes(210) ?? std.bytes.Bytes.new()
+        let verdict = decide(input.to_str() ?? "")
+        std.sys.Stdio.write_out("$verdict\n")?
+    }
+}
+
+test "one line with decimal fields only" {
+    assert decide("10 200 10 0 0 2 200 400 0 0\n") == "APPROVE"
+    assert decide("10 200 10 0 0 +2 200 400 0 0") == "REJECT_INVALID"
+    assert decide("10 200 10 0 0 2 200 400 0 0\n\n") == "REJECT_INVALID"
+    assert decide("10 200 10 0 0 2 200 400 0") == "REJECT_INVALID"
+}

@@ -1,0 +1,14 @@
+{
+  "binary_sha256": "8e90cb25aa06490b940696c14230a0e932ed85bc492657e93e1002d27d7a38dd",
+  "cases": 893,
+  "counts": {
+    "REVIEW_QUANTITY": 242,
+    "REJECT_OVERBILL": 320,
+    "REVIEW_PRICE": 138,
+    "APPROVE": 138,
+    "REJECT_INVALID": 55
+  },
+  "mismatches": 0,
+  "median_ms_with_process_start": 3.313,
+  "p95_ms_with_process_start": 13.005
+}

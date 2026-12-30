@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invoice review · SMB Sentinel Agent Wallet</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="top-inner">
+      <a class="brand" href="/"><span class="mark" aria-hidden="true">S</span> SMB Sentinel <span class="divider"></span> Agent Wallet</a>
+      <span class="mode"><span></span> Mock payments</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <h1>Invoice review</h1>
+        <p>Authorize a purchase, confirm delivery, and match the supplier’s invoice before reserving a payment.</p>
+      </div>
+      <div class="credentials">
+        <label class="button secondary" for="accounts">Import demo accounts</label>
+        <input type="file" id="accounts" accept=".json,application/json">
+        <small id="accounts-status" role="status">Use the account file printed by the local server.</small>
+      </div>
+    </section>
+
+    <section class="balances" aria-label="Wallet balances">
+      <div><span>Available budget</span><strong id="remaining">—</strong></div>
+      <div><span>Reserved for settlement</span><strong id="pending">—</strong></div>
+      <div><span>Mock payments settled</span><strong id="settled">—</strong></div>
+    </section>
+
+    <div class="workspace">
+      <aside class="panel workflow">
+        <label for="scenario">Business example</label>
+        <div class="select-row">
+          <select id="scenario">
+            <option value="split">Partial delivery and invoicing</option>
+            <option value="unfiled">Invented supplier invoice</option>
+            <option value="variance">Unit price exception</option>
+            <option value="service">Completed service</option>
+          </select>
+          <button type="button" id="new-case" aria-label="Start a new case" title="Start a new case">New</button>
+        </div>
+        <ol id="steps" aria-label="Example steps"></ol>
+      </aside>
+
+      <section class="panel action">
+        <div class="step-heading">
+          <div><h2 id="step-title"></h2><p id="step-description"></p></div>
+          <span class="badge" id="assigned-role"></span>
+        </div>
+        <form id="sign-in" class="sign-in">
+          <label>Account<input id="username" autocomplete="username" required></label>
+          <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+          <button type="submit" class="secondary">Sign in</button>
+        </form>
+        <form id="request">
+          <label for="payload">Request details</label>
+          <textarea id="payload" rows="12" spellcheck="false"></textarea>
+          <div class="actions">
+            <button type="submit" class="primary" id="submit-action">Run action</button>
+            <button type="button" id="retry" disabled>Retry same request</button>
+            <button type="button" id="next">Next step <span aria-hidden="true">→</span></button>
+          </div>
+        </form>
+        <div class="outcome" id="outcome" aria-live="polite" hidden>
+          <div class="outcome-top"><strong id="decision"></strong><span id="decision-meta"></span></div>
+          <p id="explanation"></p>
+          <code id="gate-answer" hidden></code>
+        </div>
+        <p class="message" id="message" role="status"></p>
+      </section>
+    </div>
+
+    <section class="panel audit">
+      <div class="audit-head">
+        <div><h2>Audit history</h2><p>Every wallet decision has a record, including referrals and refusals.</p></div>
+        <button type="button" id="refresh">Refresh as auditor</button>
+      </div>
+      <div class="audit-scroll">
+        <table>
+          <thead><tr><th scope="col">Record</th><th scope="col">Account</th><th scope="col">Action</th><th scope="col">Decision</th><th scope="col">Explanation</th></tr></thead>
+          <tbody id="audit-rows"><tr><td colspan="5">Sign in as auditor or import demo accounts to view decisions.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <footer>Local demonstration · USD · Rattle spending gate and Blood invoice matching</footer>
+  </main>
+</body>
+</html>

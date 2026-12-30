@@ -1,0 +1,38 @@
+{
+  "upstream_commit": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
+  "antt_version": "antt 0.0.0 (build src-fb299996f3753ecd6075a4abf57dbdedb2b2803b0b095ffe10b724ccaa2bc976.bid-ef31cbae347fdb0c1d933c6aef0334306f99a005)",
+  "sha256": {
+    "rules/src/Invoices.antt": "abf0a5eae1c0401f084e04af2c5aef54b6eb33f4bdc6e87402d0f50156d6f586",
+    "rules/src/Lib.antt": "43a2ae914bbb378c06cc18320783a56e997711a6fd38cbf228c414539010bb10",
+    "rules/src/Lines.antt": "d38ff6f5d66b1d4da00c254cd722cf300d963312937399873f687c128c3e4355",
+    "rules/src/Proofs.antt": "dd4716cc11f4f6fe5e25ec57db141ba55de8bd0b8f4edcb94132e0acbb2815af",
+    "rules/src/Rules.antt": "024a979c43105c07a4859376b8fd124063f909ebced2c9ad8a0e4efe19bbaf7a",
+    "bin/gate": "e2a2d23da80609198e2581f81154fe2bb21f8e3a4fd59345929b489073100af6",
+    "blood/match/bin/match": "8e90cb25aa06490b940696c14230a0e932ed85bc492657e93e1002d27d7a38dd",
+    "rules/check.py": "55ba184f121a434c7529351c9775bc4cbacb2ccc0b8f9db22460fb9c8c651eab",
+    "tests/match.py": "18db8613a5bbbab81c4987924b188942a2a5b4b0a5d982002769122ec862be7d"
+  },
+  "project": [
+    "src/Lines.antt: 10 declaration(s) admitted, 0 rejected, 0 with holes",
+    "src/Rules.antt: 9 declaration(s) admitted, 0 rejected, 0 with holes",
+    "src/Proofs.antt: 9 declaration(s) admitted, 0 rejected, 0 with holes",
+    "src/Invoices.antt: 22 declaration(s) admitted, 0 rejected, 0 with holes",
+    "src/Lib.antt: 0 declaration(s) admitted, 0 rejected, 0 with holes",
+    "antt-project.json: library `wallet`: 5 module(s), 50 declaration(s) admitted, 0 not, with 47 module(s) of its dependencies (47 elaborated); native code enabled (nat: \"native-extensions\" in the project file): it answered in the checks of 623 kernel item(s) of this library or of what it reaches",
+    "antt-project.json: 1 library checked together: 5 module(s), 50 declaration(s) admitted, 0 not, in 8.15 s"
+  ],
+  "core": [
+    "kernel: new",
+    "kernel: proved",
+    "checked: 5483 items",
+    "native extensions enabled: nat; items that took an answer from native code: 850",
+    "\"wallet.Invoices.invoices_secure\" : (rule : \"wallet.Rules.Policy\") → (inputs : \"std.List.Defs.List\" {0} \"wallet.Invoices.Attempt\") → \"wallet.Invoices.Secure\" rule (\"wallet.Invoices.batch\" rule \"std.List.Defs.[]\" inputs)",
+    "-- it rests on 231 other items; items that took an answer from native code: 43; axioms: none",
+    "passed"
+  ],
+  "comparison": [
+    "second reading of the rules: 267,919 requests in 1501 runs, 15,638 allowed, all the same",
+    "the rules as the proof checker runs them: 300 lists of requests, 151 with payments, every total the same",
+    "AnTT and Blood matched on 240 normalized lines. {'REVIEW_QUANTITY': 98, 'REJECT_OVERBILL': 56, 'REVIEW_PRICE': 34, 'APPROVE': 52}"
+  ]
+}

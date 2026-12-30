@@ -1,0 +1,7 @@
+Package {
+    name: "match_cli"
+    version: "0.1.0"
+    entry: "match_cli.main"
+    caps: [.Stdio]
+    deps: [Dep { name: "invoice_match" }]
+}

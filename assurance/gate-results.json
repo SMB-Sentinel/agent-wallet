@@ -1,0 +1,15 @@
+{
+  "gate_sha256": "e2a2d23da80609198e2581f81154fe2bb21f8e3a4fd59345929b489073100af6",
+  "mismatches": 0,
+  "approved": 34256,
+  "nothing-to-pay": 10002,
+  "not-on-the-list": 10001,
+  "over-budget": 16001,
+  "already-paid": 20000,
+  "sequences": 20004,
+  "payments_checked": 98263,
+  "balances": 10001,
+  "over-the-cap": 8002,
+  "first_amounts": 10002,
+  "ledger-full": 1
+}

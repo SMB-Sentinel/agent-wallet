@@ -1,0 +1,65 @@
+namespace invoice_match
+
+/// A purchase order line, its cumulative receipts and all earlier reservations.
+/// Prior reservations include settled payments. Use one unit and currency throughout.
+pub struct Line {
+    pub order_quantity: u64
+    pub ordered_unit_cents: u64
+    pub received_quantity: u64
+    pub previous_invoiced_quantity: u64
+    pub previous_invoiced_cents: u64
+    pub invoice_quantity: u64
+    pub invoice_unit_cents: u64
+    pub claimed_total_cents: u64
+    pub price_tolerance_bps: u64
+    pub order_tolerance_cents: u64
+}
+
+/// A line decision. Identity, authority and wallet budget are separate checks.
+@derive(Eq, Copy)
+pub enum Verdict {
+    Approve
+    ReviewPrice
+    ReviewQuantity
+    RejectInvalid
+    RejectOverbill
+}
+
+/// Check integer arithmetic, lifetime capacity and delivery before price tolerance.
+pub fn evaluate(line: Line) -> Verdict {
+    if line.order_quantity == 0 || line.ordered_unit_cents == 0 ||
+        line.invoice_quantity == 0 || line.invoice_unit_cents == 0 ||
+        line.price_tolerance_bps > 10000 || line.received_quantity > line.order_quantity ||
+        (line.previous_invoiced_quantity == 0) != (line.previous_invoiced_cents == 0) {
+        return .RejectInvalid
+    }
+    let .Ok(claim) = try std.u64.checked_mul(line.invoice_quantity, line.invoice_unit_cents)
+        else { return .RejectInvalid }
+    if claim != line.claimed_total_cents { return .RejectInvalid }
+    let .Ok(ordered) = try std.u64.checked_mul(line.order_quantity, line.ordered_unit_cents)
+        else { return .RejectInvalid }
+    let .Ok(ceiling) = try std.u64.checked_add(ordered, line.order_tolerance_cents)
+        else { return .RejectInvalid }
+
+    // Subtract only after proving both remainders are nonnegative.
+    if line.previous_invoiced_quantity > line.order_quantity ||
+        line.invoice_quantity > line.order_quantity - line.previous_invoiced_quantity ||
+        line.previous_invoiced_cents > ceiling || claim > ceiling - line.previous_invoiced_cents {
+        return .RejectOverbill
+    }
+    if line.previous_invoiced_quantity + line.invoice_quantity > line.received_quantity {
+        return .ReviewQuantity
+    }
+
+    // floor(unit * bps / 10000) without ever forming an overflowing product.
+    let unit = line.ordered_unit_cents
+    let bps = line.price_tolerance_bps
+    let allowed = unit / 10000 * bps + (unit % 10000 * bps) / 10000
+    let difference = if line.invoice_unit_cents > unit {
+        line.invoice_unit_cents - unit
+    } else {
+        unit - line.invoice_unit_cents
+    }
+    if difference > allowed { return .ReviewPrice }
+    .Approve
+}

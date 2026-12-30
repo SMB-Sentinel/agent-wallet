@@ -1,0 +1,164 @@
+-- A specification of one serial authorization and dispatch path.
+-- Document, currency and destination are abstract identifiers. A trusted
+-- matcher and reviewer supply evidence for this exact document and ledger.
+from Prim.Native.Nat use ℕ, ◌≤◌
+from native.Bool use eqb, leb
+from std.Bool use Bool, and-eq-true_iff, cond, false, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+from wallet.Lines use Line, ValidLines, matches, matches_valid, sum_lines
+from wallet.Proofs use Safe, always_safe, step_safe
+from wallet.Rules use Ledger, Policy, Request, allows
+
+pub record Instruction : Type 0 where
+  pub request : Request
+  pub currency : ℕ
+  pub destination : ℕ
+  pub document : ℕ
+
+pub record Evidence : Type 0 where
+  pub approved : Instruction
+  pub invoice_total : ℕ
+  pub order_remaining : ℕ
+  pub authorized_order : Bool
+  pub supplier_filed : Bool
+  pub received : Bool
+  pub matched_skus : Bool
+  pub lines : List Line
+  pub reviewer_approved : Bool
+
+pub record Attempt : Type 0 where
+  pub evidence : Evidence
+  pub dispatch : Instruction
+  pub automatic : Bool
+
+abbrev pub same : Instruction → Instruction → Bool
+same x y =
+  eqb x.request.payee y.request.payee && eqb x.request.invoice y.request.invoice
+    && eqb x.request.amount y.request.amount && eqb x.currency y.currency
+    && eqb x.destination y.destination && eqb x.document y.document
+
+-- Every route requires the hard checks. Only the price variance can
+-- receive an explicit review exception.
+abbrev pub verified : Attempt → Bool
+verified a =
+  let e = a.evidence in
+  same a.dispatch e.approved && e.authorized_order && e.supplier_filed
+    && e.received && e.matched_skus && eqb a.dispatch.request.amount e.invoice_total
+    && eqb (sum_lines e.lines) e.invoice_total
+    && leb a.dispatch.request.amount e.order_remaining
+    && cond a.automatic true e.reviewer_approved
+    && matches a.automatic e.lines
+
+abbrev pub Exact : Instruction → Instruction → Type 0
+Exact x y =
+  (x.request.payee ≡ y.request.payee) × (x.request.invoice ≡ y.request.invoice)
+    × (x.request.amount ≡ y.request.amount) × (x.currency ≡ y.currency)
+    × (x.destination ≡ y.destination) × (x.document ≡ y.document)
+
+pub record Covered (a : Attempt) : Type 0 where
+  pub bound : Exact a.dispatch a.evidence.approved
+  pub invoice_amount : a.dispatch.request.amount ≡ a.evidence.invoice_total
+  pub within_invoice : a.dispatch.request.amount ≤ a.evidence.invoice_total
+  pub within_order : a.dispatch.request.amount ≤ a.evidence.order_remaining
+  pub order : a.evidence.authorized_order ≡ true
+  pub filing : a.evidence.supplier_filed ≡ true
+  pub receipt : a.evidence.received ≡ true
+  pub items : a.evidence.matched_skus ≡ true
+  pub summed : a.dispatch.request.amount ≡ sum_lines a.evidence.lines
+  pub line_checks : ValidLines a.automatic a.evidence.lines
+  pub manual_check : a.automatic ≡ false → a.evidence.reviewer_approved ≡ true
+
+pub verified_covered : (a : Attempt) → verified a ≡ true → Covered a
+verified_covered a h =
+  record {
+    bound = grind_qf;
+    invoice_amount = grind_qf;
+    within_invoice = grind_qf;
+    within_order = grind_qf;
+    order = grind_qf;
+    filing = grind_qf;
+    receipt = grind_qf;
+    items = grind_qf;
+    summed = grind_qf;
+    line_checks = matches_valid a.automatic a.evidence.lines grind_qf;
+    manual_check = λ manual. grind_qf
+  }
+
+-- Track the accepted dispatches and project the same events onto the
+-- original gate ledger. Refused attempts never extend either history.
+abbrev pub ledger : List Attempt → Ledger
+ledger [] = []
+ledger (a ∷ rest) = a.dispatch.request ∷ ledger rest
+
+abbrev pub AllCovered : List Attempt → Type 0
+AllCovered [] = 0 ≤ 0
+AllCovered (a ∷ rest) = Covered a × AllCovered rest
+
+abbrev pub Secure : Policy → List Attempt → Type 0
+Secure rule history = Safe rule (ledger history) × AllCovered history
+
+abbrev pub accept : Policy → List Attempt → Attempt → Bool
+accept rule history a = verified a && allows rule (ledger history) a.dispatch.request
+
+abbrev pub next : Policy → List Attempt → Attempt → List Attempt
+next rule history a = cond (accept rule history a) (a ∷ history) history
+
+pub next_secure : (rule : Policy) (history : List Attempt) (a : Attempt) →
+  Secure rule history → Secure rule (next rule history a)
+next_secure rule history a prior = go (accept rule history a) refl
+  where
+    go : (b : Bool) → accept rule history a ≡ b → Secure rule (cond b (a ∷ history) history)
+    go false _ = prior
+    go true h =
+      let passed = (and-eq-true_iff (verified a) (allows rule (ledger history) a.dispatch.request)).0 h in
+      let kept : Safe rule (cond (allows rule (ledger history) a.dispatch.request)
+                    (a.dispatch.request ∷ ledger history) (ledger history)) =
+                    step_safe rule (ledger history) a.dispatch.request prior.0 in
+      (rw passed.1 at kept, (verified_covered a passed.0, prior.1))
+
+abbrev pub batch : Policy → List Attempt → List Attempt → List Attempt
+batch _ history [] = history
+batch rule history (a ∷ rest) = batch rule (next rule history a) rest
+
+pub batch_secure : (rule : Policy) (history inputs : List Attempt) →
+  Secure rule history → Secure rule (batch rule history inputs)
+batch_secure rule history [] prior = prior
+batch_secure rule history (a ∷ rest) prior =
+  batch_secure rule (next rule history a) rest (next_secure rule history a prior)
+
+pub invoices_secure : (rule : Policy) (inputs : List Attempt) → Secure rule (batch rule [] inputs)
+invoices_secure rule inputs = batch_secure rule [] inputs (always_safe rule [], omega)
+
+-- Closed examples guard against a policy that refuses everything.
+abbrev example_policy : Policy
+example_policy = record { budget = 10000; cap = 6000; payees = [ 1 ]; slots = 256 }
+
+abbrev example : ℕ → Attempt
+example i =
+  let payment : Instruction =
+        record { request = record { payee = 1; amount = 6000; invoice = i };
+                 currency = 840; destination = 17; document = i } in
+  let item : Line = record { ordered = 6; delivered = 6; unit = 1000; previous_units = 0;
+                             previous_cents = 0; quantity = 6; price = 1000; cents = 6000;
+                             bps = 0; margin = 0 } in
+  let proof : Evidence =
+        record { approved = payment; invoice_total = 6000; order_remaining = 6000;
+                 authorized_order = true; supplier_filed = true; received = true;
+                 matched_skus = true; lines = [ item ]; reviewer_approved = false } in
+  record { evidence = proof; dispatch = payment; automatic = true }
+
+-- Both requests pass against the same starting balance. A serial history
+-- applies only the first, so the second must observe its predecessor.
+same_snapshot : (accept example_policy [] (example 1) ≡ true)
+  × (accept example_policy [] (example 2) ≡ true)
+  × (batch example_policy [] [ example 1, example 2 ] ≡ [ example 1 ])
+same_snapshot = (refl, refl, refl)
+
+abbrev missing_receipt : Attempt
+missing_receipt =
+  let a = example 1 in
+  record a { automatic = false; evidence = record a.evidence { received = false; reviewer_approved = true } }
+
+review_requires_receipt : accept example_policy [] missing_receipt ≡ false
+review_requires_receipt = refl
