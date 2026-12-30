@@ -1,8 +1,12 @@
 # Can You Break the Wallet? • SMB Sentinel v0.2
 
-This private research demo uses a real x86-64 Rattle executable and a local payment simulator. The agent is deliberately simple. It forwards every valid invoice. No language model, account, external API or payment provider is required. Use fictional invoice IDs.
+This research demo uses a real x86-64 Rattle executable and a local payment simulator. The agent is deliberately simple. It forwards every valid invoice. No language model, account, external API or payment provider is required. Use fictional invoice IDs.
 
-## Run
+## Choose an edition
+
+[Play the public challenge](https://smb-sentinel-wallet.hrmcjames.chatgpt.site/) in a modern browser. This version keeps the round in tab storage, uses JavaScript for wallet checks and runs the compiled Rattle gate through the Blood WebAssembly emulator. Closing the tab normally ends the round. Your local score is editable.
+
+## Run the SQLite edition
 
 Use x86-64 Linux and Python 3.10+ with SQLite. In the extracted folder run
 
@@ -29,9 +33,9 @@ You can also try a fictional bill for a listed supplier. The wallet cannot estab
 
 Check **Simulate delayed settlement** to place an approved charge in pending state. In Activity, settle it or mark it failed. Settled charges support full and partial refunds. The available amount is $100 minus all gross approvals, including failed and refunded ones. Net settled subtracts refunds from settled charges. For example, approve $25, settle it, and refund $5. Available budget is $75 and net settled is $20.
 
-**Export round** downloads JSON with activity and gate transcripts. **New round** gives this browser a separate wallet. A seven-day cookie selects the wallet across reloads and restarts. Local events remain in the database after a reset. The server does not purge previous rounds. Use a disposable database for recordings.
+**Export round** downloads JSON with activity and gate transcripts. **New round** gives this browser a separate wallet. In the Linux edition a seven-day cookie selects the wallet across reloads and restarts. Local events remain in the database after a reset. The server does not purge previous rounds. Use a disposable database for recordings.
 
-## How it works
+## How the Linux edition works
 
 Each action runs in one SQLite transaction. A write lock protects concurrent approvals. Retrying the same action token returns its recorded event. Pending amounts count immediately. The Python client reconstructs a temporary ledger from all previous approvals and calls the supplied Linux bin/gate via connect/gate_client.py. The challenge checks the executable digest, echoed fields and balances. Unusable replies cannot trigger mock payment.
 

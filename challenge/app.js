@@ -135,6 +135,10 @@ async function act(data){
   el('error').hidden=true;
   document.querySelectorAll('button').forEach(b=>b.disabled=true);
   try{
+    let result;
+    if(window.localRound){
+      result=await window.localRound(data);
+    }else{
     let options={cache:'no-store'};
     if(data){
       const key=JSON.stringify(data);
@@ -142,8 +146,9 @@ async function act(data){
       options={...options,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,token:retry.token})};
     }
     const r=await fetch(data?'/action':'/state',options);
-    const result=await r.json();
+    result=await r.json();
     if(!r.ok) throw Error(result.error||'Wallet unavailable');
+    }
     retry=null;state=result;
     tell('');
     if(!data||data.op==='reset') fresh();

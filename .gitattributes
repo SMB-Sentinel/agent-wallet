@@ -1,0 +1,12 @@
+# Keep legacy demo tools out of the v0.2 mock-only release archive.
+/bin/wallet export-ignore
+/blood/stripe export-ignore
+/blood/wallet export-ignore
+/blood/twin export-ignore
+/blood/workspace.blood export-ignore
+/blood/package.lock export-ignore
+/demo.sh export-ignore
+/storm.sh export-ignore
+/page.sh export-ignore
+/page/index.html export-ignore
+/page/gate.bin export-ignore

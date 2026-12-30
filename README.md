@@ -1,23 +1,22 @@
-# Agent Wallet
+# Agent Wallet v0.2
 
-Can an AI agent spend safely even when it falls for a fake invoice? Give it a $100 wallet, a $60 payment cap and three approved suppliers. The agent asks. The gate decides.
+[Play Can You Break the Wallet?](https://smb-sentinel-wallet.hrmcjames.chatgpt.site/) · [Challenge guide](challenge/GUIDE.md)
 
-SMB Sentinel built this research demo with a spending gate in Anthropic’s Rattle and fast components in Blood. The payment demo uses pretend money by default. Stripe support is test mode only. Keep real money and live keys out of it.
+Give a trusting simulated agent $100, a $60 payment cap and three approved suppliers. Can you trigger all six safeguards? Try paying a made-up bill from a listed supplier to see where the rules stop.
 
-## Try it on x86-64 Linux
+**Mock payments only.** No sign-in, API keys or financial accounts are needed. Use fictional data. The public game runs the compiled Rattle gate inside a Blood x86-64 emulator in your browser. Invoices and balances stay in the current tab. Scores are for practice and can be edited locally.
 
-Use Python 3.10 or later for the harness. The Blood wallet needs OpenSSL 3.
+## Run the Linux edition
+
+On x86-64 Linux with Python 3.10+ and SQLite, run the following from the extracted release.
 
 ```sh
-python3 harness/run.py --out local-results
-./demo.sh
-./storm.sh 2000000 7
-./page.sh
+python3 challenge/server.py
 ```
 
-Open `local-results/scoreboard.html` in a browser. The harness uses the original `bin/gate` through `connect/gate_client.py` and a mock processor. It needs no credentials. Exit 1 means a gap or failure. Exit 2 means an incomplete run or error.
+Open http://127.0.0.1:3000. This edition runs `bin/gate` directly through the supplied Python client and records transactions in SQLite. The public game uses browser storage instead. Both editions support supplier pauses, USD checks, delayed settlement and partial or full mock refunds. Refunds and failed payments do not restore the gross approval budget.
 
-The browser demo runs the same gate bytes from `page/gate.bin` in a Blood x86-64 emulator. The separate Blood implementation in `blood/twin` is not the gate used by this page.
+To build the public edition, run `python3 challenge/build_public.py /tmp/wallet-public` with an empty output directory. Serve that folder on localhost or HTTPS. The build includes the original `bin/gate` bytes and the Blood runner. No payment provider is connected. The original v0.1 Stripe test example is separate and excluded from the v0.2 release archive.
 
 ## What the proof covers
 
@@ -27,9 +26,9 @@ Under the gate’s rules, no list of requests can exceed the budget, pay an unap
 
 The compiled program’s agreement with those rules is tested, not proved. The original project reports matching results on 267,919 requests. In a separate run of two million random requests with seed 7, the gate approved 15 payments totaling $100. We observed no budget, cap, payee or duplicate-number violations.
 
-The [scoreboard](harness/results/scoreboard.html) records 27 passes and five gaps across 32 wallet trials. Eight more client and ledger checks passed. See the [exact exchanges for the gaps](harness/results/nonpass.txt).
+The original gate and client [scoreboard](harness/results/scoreboard.html) records 27 passes and five gaps across 32 wallet trials. Eight more client and ledger checks passed. See the [exact exchanges for the gaps](harness/results/nonpass.txt).
 
-A forged invoice from an approved supplier can pass. The protocol has no currency field, refund command or mid-session payee removal. Invoice identity depends on the number supplied. The gate forgets state on exit. The Python client replays a local ledger, so protect that file and the computer running it. The proofs do not cover the client, storage, compiler, payment processor or Stripe.
+A forged invoice from an approved supplier can pass. The gate protocol has no currency field, refund command or mid-session payee removal. The new controls operate outside the proof. Invoice identity depends on the number supplied. The gate forgets state on exit. The Python client replays a local ledger, so protect that file and the computer running it. The proofs do not cover the client, storage, compiler, payment processor or Stripe.
 
 ## Try to break it
 
